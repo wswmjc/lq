@@ -471,3 +471,55 @@ export function isPendingCapture(state) {
 export function isForbidden(state, pointId) {
   return state.forbiddenPoints.includes(pointId);
 }
+
+// ============================================================
+// 开龙威胁检测（feature 003）
+// 返回 side 当前"差一子即成龙"的威胁列表：
+//   [{ line: [a,b,c], fillPoint: number }]
+// 条件：
+//   1) 线上有 side 的 2 子，第 3 位为空
+//   2) 空位非禁下点
+//   3) 空位在当前阶段对 side 可达（落子=任意；移子=邻居含己方子；飞子=只要还有己方子）
+// 不包括已成龙的线（三子一线）。
+// pendingCapture 期间也照样可计算 —— 是否展示由 UI 决定。
+// ============================================================
+export function detectMillThreats(state, color) {
+  const sideVal_ = sideVal(color);
+  const player = state.players[color];
+  const phase = phaseOf(player);
+  const forbidden = new Set(state.forbiddenPoints);
+  const threats = [];
+
+  // 飞子阶段：只要 onBoard >= 1 即任意空点可达
+  const flying = phase === 'flying' && player.onBoard >= 1;
+  // 落子阶段：未落子 > 0 → 任意非禁下空点可达
+  const placing = phase === 'placing' && player.unplaced > 0;
+  // 移子阶段：要求空位的邻居中有 side 己方子
+
+  for (const line of MILL_LINES) {
+    let mine = 0;
+    let empties = [];
+    let other = 0;
+    for (const p of line) {
+      if (state.board[p] === sideVal_) mine++;
+      else if (state.board[p] === EMPTY) empties.push(p);
+      else other++;
+    }
+    if (mine !== 2 || empties.length !== 1 || other !== 0) continue;
+    const fill = empties[0];
+    if (forbidden.has(fill)) continue;
+
+    // 可达性
+    let reachable;
+    if (flying || placing) {
+      reachable = true;
+    } else {
+      // moving 阶段
+      reachable = ADJACENCY[fill].some((n) => state.board[n] === sideVal_);
+    }
+    if (!reachable) continue;
+
+    threats.push({ line, fillPoint: fill });
+  }
+  return threats;
+}

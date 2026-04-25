@@ -8,6 +8,7 @@ import {
   blackUnplaced,
   currentPhase,
 } from '../stores/game.js';
+import { detectMillThreats } from '../game/engine.js';
 
 const phaseName = computed(() => {
   const map = { placing: '落子', moving: '移子', flying: '飞子', out: '出局' };
@@ -15,6 +16,14 @@ const phaseName = computed(() => {
 });
 
 const turnLabel = computed(() => (gameStore.state.turn === 'white' ? '白方' : '黑方'));
+
+// feature 003：开龙威胁提示
+const whiteThreatCount = computed(() =>
+  gameStore.state.pendingCapture ? 0 : detectMillThreats(gameStore.state, 'white').length
+);
+const blackThreatCount = computed(() =>
+  gameStore.state.pendingCapture ? 0 : detectMillThreats(gameStore.state, 'black').length
+);
 </script>
 
 <template>
@@ -43,6 +52,15 @@ const turnLabel = computed(() => (gameStore.state.turn === 'white' ? '白方' : 
       <div class="msg">{{ gameStore.message }}</div>
       <div class="sub">当前：{{ turnLabel }} · {{ phaseName }}</div>
       <div v-if="gameStore.aiThinking" class="thinking">电脑思考中…</div>
+    </div>
+
+    <div v-if="whiteThreatCount > 0 || blackThreatCount > 0" class="threat-alerts">
+      <div v-if="whiteThreatCount > 0" class="threat-alert white">
+        ⚠️ 白方开龙 <small>（{{ whiteThreatCount }} 条威胁线）</small>
+      </div>
+      <div v-if="blackThreatCount > 0" class="threat-alert black">
+        ⚠️ 黑方开龙 <small>（{{ blackThreatCount }} 条威胁线）</small>
+      </div>
     </div>
 
     <div v-if="gameStore.state.vsAI" class="mode-tag">
@@ -119,6 +137,38 @@ const turnLabel = computed(() => (gameStore.state.turn === 'white' ? '白方' : 
   color: #e67e22;
   font-size: 12px;
   animation: blink 1.2s ease-in-out infinite;
+}
+.threat-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.threat-alert {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  animation: threat-blink 1.4s ease-in-out infinite alternate;
+}
+.threat-alert.white {
+  background: #fff2e0;
+  color: #c66600;
+  border: 1.5px solid #e67e22;
+}
+.threat-alert.black {
+  background: #ffeaea;
+  color: #a02020;
+  border: 1.5px solid #c0392b;
+}
+.threat-alert small {
+  font-weight: 400;
+  opacity: 0.8;
+  margin-left: 4px;
+}
+@keyframes threat-blink {
+  0%   { transform: scale(1); }
+  100% { transform: scale(1.03); }
 }
 .mode-tag {
   font-size: 11px;

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { POINTS, MILL_LINES, ADJACENCY } from '../game/board.js';
 import { gameStore, click, currentPhase } from '../stores/game.js';
-import { capturableTargets, WHITE, BLACK, EMPTY } from '../game/engine.js';
+import { capturableTargets, detectMillThreats, WHITE, BLACK, EMPTY } from '../game/engine.js';
 import { ensureMounted, burstLine, burstAt } from '../effects/threeFx.js';
 
 const boardWrap = ref(null);
@@ -56,6 +56,14 @@ const diagLines = computed(() => {
 });
 
 const forbiddenSet = computed(() => new Set(gameStore.state.forbiddenPoints));
+
+// feature 003：开龙威胁（pendingCapture 期间不显示，避免视觉干扰）
+const whiteThreats = computed(() =>
+  gameStore.state.pendingCapture ? [] : detectMillThreats(gameStore.state, 'white')
+);
+const blackThreats = computed(() =>
+  gameStore.state.pendingCapture ? [] : detectMillThreats(gameStore.state, 'black')
+);
 
 const captureTargets = computed(() => {
   const s = gameStore.state;
@@ -172,6 +180,29 @@ watch(
         :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
         class="axis diag"
       />
+      <!-- 开龙威胁线（feature 003） -->
+      <line
+        v-for="(t, i) in whiteThreats"
+        :key="'tw' + i"
+        :x1="points[t.line[0]].cx" :y1="points[t.line[0]].cy"
+        :x2="points[t.line[2]].cx" :y2="points[t.line[2]].cy"
+        class="threat-line threat-white"
+      />
+      <line
+        v-for="(t, i) in blackThreats"
+        :key="'tb' + i"
+        :x1="points[t.line[0]].cx" :y1="points[t.line[0]].cy"
+        :x2="points[t.line[2]].cx" :y2="points[t.line[2]].cy"
+        class="threat-line threat-black"
+      />
+      <!-- 威胁空位标记：脉动圆环 -->
+      <circle
+        v-for="(t, i) in [...whiteThreats, ...blackThreats]"
+        :key="'tp' + i"
+        :cx="points[t.fillPoint].cx" :cy="points[t.fillPoint].cy"
+        r="13"
+        class="threat-ring"
+      />
       <!-- 高亮当前成龙线 -->
       <line
         v-for="(line, i) in lastMillLines"
@@ -239,6 +270,36 @@ watch(
 .forbidden {
   fill: #c0392b !important;
   opacity: 0.4;
+}
+/* feature 003: 开龙威胁 */
+.threat-line {
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.7;
+  animation: threat-pulse 1.2s ease-in-out infinite alternate;
+}
+.threat-white {
+  stroke: #e67e22;  /* 橙 —— 白方开龙 */
+}
+.threat-black {
+  stroke: #c0392b;  /* 红 —— 黑方开龙 */
+}
+.threat-ring {
+  fill: none;
+  stroke: #e67e22;
+  stroke-width: 2;
+  opacity: 0.55;
+  stroke-dasharray: 3 3;
+  animation: threat-rotate 2s linear infinite;
+  pointer-events: none;
+}
+@keyframes threat-pulse {
+  0%   { opacity: 0.35; stroke-width: 3; }
+  100% { opacity: 0.85; stroke-width: 5; }
+}
+@keyframes threat-rotate {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 30; }
 }
 .point-group {
   cursor: pointer;
