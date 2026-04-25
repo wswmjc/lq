@@ -1,0 +1,16 @@
+/* reset 与全局基础 */
+* { box-sizing: border-box; }
+html, body, #app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Noto Sans SC', sans-serif;
+  background: #f0ead8;
+  color: #2c2115;
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font-family: inherit;
+}
